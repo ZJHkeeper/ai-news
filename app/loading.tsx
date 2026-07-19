@@ -1,0 +1,1 @@
+export default function Loading() { return <main className="shell page"><div className="loading-hero"/><div className="loading-grid">{[1,2,3].map((i)=><div className="loading-card" key={i}/>)}</div></main>; }

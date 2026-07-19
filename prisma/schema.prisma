@@ -1,0 +1,108 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Category {
+  MODEL
+  PRODUCT
+  RESEARCH
+  OPEN_SOURCE
+  COMPUTE
+  FUNDING
+  POLICY
+}
+
+enum SourceType {
+  RSS
+  ATOM
+}
+
+enum PublishStatus {
+  PUBLISHED
+  HIDDEN
+  DRAFT
+}
+
+enum RunStatus {
+  RUNNING
+  SUCCEEDED
+  PARTIAL
+  FAILED
+}
+
+model Source {
+  id          String      @id @default(cuid())
+  name        String      @unique
+  url         String
+  siteUrl     String
+  type        SourceType  @default(RSS)
+  enabled     Boolean     @default(true)
+  lastFetched DateTime?
+  lastError   String?
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+  news        NewsItem[]
+}
+
+model NewsItem {
+  id                 String        @id @default(cuid())
+  sourceId           String
+  source             Source        @relation(fields: [sourceId], references: [id], onDelete: Restrict)
+  originalTitle      String
+  titleZh            String
+  summaryZh          String        @db.Text
+  originalUrl        String
+  canonicalUrl       String        @unique
+  fingerprint        String        @unique
+  publishedAt        DateTime
+  day                DateTime      @db.Date
+  category           Category
+  tags               String[]
+  importance         Int           @default(50)
+  milestoneCandidate Boolean       @default(false)
+  featured           Boolean       @default(false)
+  status             PublishStatus @default(PUBLISHED)
+  rawExcerpt         String?       @db.Text
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
+  milestone          Milestone?
+
+  @@index([day, status])
+  @@index([category, day])
+  @@index([publishedAt])
+}
+
+model Milestone {
+  id          String    @id @default(cuid())
+  eventDate   DateTime  @db.Date
+  title       String
+  description String    @db.Text
+  category    Category
+  sourceUrl   String
+  confirmed   Boolean   @default(true)
+  newsItemId  String?   @unique
+  newsItem    NewsItem? @relation(fields: [newsItemId], references: [id], onDelete: SetNull)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([eventDate])
+}
+
+model IngestionRun {
+  id             String    @id @default(cuid())
+  status         RunStatus @default(RUNNING)
+  trigger        String
+  sourcesTotal   Int       @default(0)
+  sourcesFailed  Int       @default(0)
+  itemsFound     Int       @default(0)
+  itemsPublished Int       @default(0)
+  itemsSkipped   Int       @default(0)
+  errorSummary   String?   @db.Text
+  startedAt      DateTime  @default(now())
+  completedAt    DateTime?
+}
